@@ -1,0 +1,73 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A product in the inventory",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier" },
+        "name": { "type": "string", "description": "Product name" },
+        "barcode": { "type": "string", "description": "Barcode" },
+        "price": { "type": "number", "description": "Selling price" },
+        "stock": { "type": "number", "description": "Current stock level" },
+        "category": { "type": "string", "description": "Category name" },
+        "vat_rate": { "type": "number", "description": "VAT percentage" },
+        "last_updated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "price", "stock"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "A completed transaction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "total": { "type": "number", "description": "Total amount including VAT" },
+        "vat": { "type": "number", "description": "VAT amount" },
+        "discount": { "type": "number", "description": "Discount amount" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "Mada", "Card"] },
+        "invoiceNumber": { "type": "string", "description": "Unique invoice number" },
+        "customer": { "type": "string", "description": "Customer name" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "quantity": { "type": "number" },
+              "price": { "type": "number" }
+            }
+          }
+        }
+      },
+      "required": ["id", "timestamp", "total", "invoiceNumber"]
+    },
+    "StoreSettings": {
+      "title": "Store Settings",
+      "description": "Global store configuration",
+      "type": "object",
+      "properties": {
+        "sellerName": { "type": "string" },
+        "vatNumber": { "type": "string" },
+        "cloudEnabled": { "type": "boolean" },
+        "lastSync": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Inventory products"
+    },
+    "/sales/{saleId}": {
+      "schema": "Sale",
+      "description": "Sales transactions"
+    },
+    "/settings/global": {
+      "schema": "StoreSettings",
+      "description": "Global store settings"
+    }
+  }
+}

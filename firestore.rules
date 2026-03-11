@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: products
+    // Document ID: productId (string)
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required, size < 100)
+    //   - barcode: string (required, size < 50)
+    //   - price: number (required, positive)
+    //   - stock: number (required)
+    //   - category: string (required, size < 50)
+    //   - vat_rate: number (required)
+    //   - last_updated: timestamp (required)
+    //
+    // Collection: sales
+    // Document ID: saleId (string)
+    // Fields:
+    //   - id: string (required)
+    //   - timestamp: timestamp (required)
+    //   - total: number (required, positive)
+    //   - vat: number (required, positive)
+    //   - discount: number (required, >= 0)
+    //   - paymentMethod: string (required, enum: ['Cash', 'Mada', 'Card'])
+    //   - invoiceNumber: string (required, unique-ish)
+    //   - customer: string (required, size < 100)
+    //   - items: list (required, size < 100)
+    //
+    // Collection: settings
+    // Document ID: global
+    // Fields:
+    //   - sellerName: string
+    //   - vatNumber: string
+    //   - cloudEnabled: bool
+    //   - lastSync: timestamp
+    //
+    // Collection: users
+    // Document ID: uid
+    // Fields:
+    //   - role: string (enum: ['admin', 'manager', 'cashier'])
+    //   - full_name: string
+    //   - email: string
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "me240481@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isManager() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' || isAdmin());
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidProduct(data) {
+      return hasRequiredFields(['id', 'name', 'price', 'stock']) &&
+             data.name is string && data.name.size() < 100 &&
+             data.price is number && data.price >= 0 &&
+             data.stock is number;
+    }
+
+    function isValidSale(data) {
+      return hasRequiredFields(['id', 'timestamp', 'total', 'invoiceNumber']) &&
+             data.total is number && data.total >= 0 &&
+             data.paymentMethod in ['Cash', 'Mada', 'Card'];
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(['role', 'full_name']) &&
+             data.role in ['admin', 'manager', 'cashier'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    ((isOwner(userId) && request.resource.data.role == 'cashier') || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    ((isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow write: if isManager();
+    }
+
+    match /sales/{saleId} {
+      allow read: if isManager();
+      allow create: if isAuthenticated() && isValidSale(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

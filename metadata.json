@@ -1,0 +1,5 @@
+{
+  "name": "Ordino-Retail POS-build",
+  "description": "A high-performance, modern Point of Sale application optimized for retail and grocery stores, featuring ZATCA Phase 2 compliance and offline-first architecture.",
+  "requestFramePermissions": []
+}
